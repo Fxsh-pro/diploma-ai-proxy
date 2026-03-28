@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/loadforge/ai/client"
 	"github.com/loadforge/ai/prompt"
+	"github.com/loadforge/ai/swagger"
 )
 
 const maxRetries = 4
@@ -30,6 +31,14 @@ func (s *Server) Router() http.Handler {
 	r.Use(middleware.Logger)
 	r.Use(corsMiddleware)
 	r.Post("/api/generate", s.handleGenerate)
+	r.Get("/openapi.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, openAPISpec)
+	})
+	r.Get("/swagger-ui/index.html", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, swaggerUIHTML)
+	})
 	return r
 }
 
@@ -49,6 +58,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 type generateRequest struct {
 	Prompt       string          `json:"prompt"`
 	CurrentGraph json.RawMessage `json:"currentGraph,omitempty"`
+	SwaggerURL   string          `json:"swaggerUrl,omitempty"`
 }
 
 type generateResponse struct {
@@ -76,12 +86,29 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Fetch and filter Swagger spec if provided.
+	var endpointsSummary string
+	if req.SwaggerURL != "" {
+		data, isYAML, err := swagger.Fetch(req.SwaggerURL)
+		if err != nil {
+			log.Printf("[Generate] swagger fetch error (non-fatal): %v", err)
+		} else {
+			endpoints, err := swagger.Parse(data, isYAML)
+			if err != nil {
+				log.Printf("[Generate] swagger parse error (non-fatal): %v", err)
+			} else {
+				endpointsSummary = swagger.Filter(endpoints, req.Prompt)
+				log.Printf("[Generate] swagger: %d endpoints after filtering", len(endpoints))
+			}
+		}
+	}
+
 	// Build initial user message.
 	var userMsg string
 	if len(req.CurrentGraph) > 0 && string(req.CurrentGraph) != "null" {
-		userMsg = prompt.RefinementMessage(req.Prompt, req.CurrentGraph)
+		userMsg = prompt.RefinementMessage(req.Prompt, req.CurrentGraph, endpointsSummary)
 	} else {
-		userMsg = prompt.UserMessage(req.Prompt)
+		userMsg = prompt.UserMessage(req.Prompt, endpointsSummary)
 	}
 
 	graph, err := s.generateWithRetry(userMsg, authHeader)

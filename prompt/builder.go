@@ -18,17 +18,30 @@ func System() string {
 }
 
 // UserMessage builds the user turn for an initial generation request.
-func UserMessage(userPrompt string) string {
+// endpointsSummary is the filtered Swagger endpoint list; pass "" to skip.
+func UserMessage(userPrompt string, endpointsSummary string) string {
+	if endpointsSummary != "" {
+		return fmt.Sprintf(
+			"Доступные API-эндпоинты из Swagger-спецификации:\n%s\nЗадача: %s",
+			endpointsSummary,
+			userPrompt,
+		)
+	}
 	return fmt.Sprintf("Создай граф по следующему описанию:\n%s", userPrompt)
 }
 
 // RefinementMessage builds the user turn when refining an existing graph.
-func RefinementMessage(userPrompt string, currentGraph json.RawMessage) string {
-	return fmt.Sprintf(
-		"Текущий граф:\n%s\n\nВнеси следующие изменения:\n%s",
-		string(currentGraph),
-		userPrompt,
-	)
+func RefinementMessage(userPrompt string, currentGraph json.RawMessage, endpointsSummary string) string {
+	var sb strings.Builder
+	sb.WriteString("Текущий граф:\n")
+	sb.Write(currentGraph)
+	if endpointsSummary != "" {
+		sb.WriteString("\n\nДоступные API-эндпоинты из Swagger-спецификации:\n")
+		sb.WriteString(endpointsSummary)
+	}
+	sb.WriteString("\n\nВнеси следующие изменения:\n")
+	sb.WriteString(userPrompt)
+	return sb.String()
 }
 
 // RetryMessage builds the user turn after a failed validation, asking the model to fix errors.
