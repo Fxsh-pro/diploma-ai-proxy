@@ -43,6 +43,10 @@ jobs:
           script: |
             echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ env.OWNER }} --password-stdin
             cd ~/loadforge
+            sed -i '/YANDEX_API_KEY/d;/YANDEX_FOLDER_ID/d;/YANDEX_PROMPT_ID/d' .env
+            echo "YANDEX_API_KEY=${{ secrets.YANDEX_API_KEY }}" >> .env
+            echo "YANDEX_FOLDER_ID=${{ secrets.YANDEX_FOLDER_ID }}" >> .env
+            echo "YANDEX_PROMPT_ID=${{ secrets.YANDEX_PROMPT_ID }}" >> .env
             docker compose -f docker-compose.prod.yml pull ai
             docker compose -f docker-compose.prod.yml up -d ai
             docker image prune -f
