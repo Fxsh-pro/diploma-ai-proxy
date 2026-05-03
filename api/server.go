@@ -89,6 +89,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	// Fetch and filter Swagger spec if provided.
 	var endpointsSummary string
 	if req.SwaggerURL != "" {
+		log.Printf("[Generate] fetching swagger from: %s", req.SwaggerURL)
 		data, isYAML, err := swagger.Fetch(req.SwaggerURL)
 		if err != nil {
 			log.Printf("[Generate] swagger fetch error (non-fatal): %v", err)
@@ -97,10 +98,17 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				log.Printf("[Generate] swagger parse error (non-fatal): %v", err)
 			} else {
+				log.Printf("[Generate] swagger parsed: %d total endpoints", len(endpoints))
 				endpointsSummary = swagger.Filter(endpoints, req.Prompt)
-				log.Printf("[Generate] swagger: %d endpoints after filtering", len(endpoints))
+				if endpointsSummary == "" {
+					log.Printf("[Generate] swagger filter result: empty — no endpoints matched")
+				} else {
+					log.Printf("[Generate] swagger filter result:\n%s", endpointsSummary)
+				}
 			}
 		}
+	} else {
+		log.Printf("[Generate] no swaggerUrl provided — generating without endpoint list")
 	}
 
 	// Build initial user message.
@@ -110,6 +118,7 @@ func (s *Server) handleGenerate(w http.ResponseWriter, r *http.Request) {
 	} else {
 		userMsg = prompt.UserMessage(req.Prompt, endpointsSummary)
 	}
+	log.Printf("[Generate] user message sent to LLM:\n%s", userMsg)
 
 	graph, err := s.generateWithRetry(userMsg, authHeader)
 	if err != nil {
