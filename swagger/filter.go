@@ -9,9 +9,14 @@ import (
 var authPaths = []string{"auth", "login", "signin", "token", "oauth", "session"}
 
 // Filter selects endpoints relevant to the user prompt using keyword matching.
-// It always includes auth endpoints.
+// If the spec has 30 endpoints or fewer, all of them are returned so the model
+// never hallucinates URLs simply because keyword filtering excluded the right one.
 // Returns a human-readable summary string ready for injection into the LLM prompt.
 func Filter(endpoints []Endpoint, userPrompt string) string {
+	if len(endpoints) <= 30 {
+		return formatEndpoints(endpoints)
+	}
+
 	promptLower := strings.ToLower(userPrompt)
 	keywords := extractKeywords(promptLower)
 
