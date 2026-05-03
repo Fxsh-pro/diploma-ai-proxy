@@ -22,7 +22,7 @@ func System() string {
 func UserMessage(userPrompt string, endpointsSummary string) string {
 	if endpointsSummary != "" {
 		return fmt.Sprintf(
-			"Доступные API-эндпоинты из Swagger-спецификации:\n%s\nЗадача: %s",
+			"ДОСТУПНЫЕ API-ЭНДПОИНТЫ (используй ТОЛЬКО эти URL — не изобретай и не используй эндпоинты, которых нет в этом списке):\n%s\nЗадача: %s",
 			endpointsSummary,
 			userPrompt,
 		)
